@@ -1,0 +1,19 @@
+# Go
+ext/mentor-api/go.sum
+/home/japa/go/
+
+# Node / VS Code extension
+ext/grogu/node_modules/
+ext/grogu/out/
+ext/grogu/.vscode-test/
+
+# Secrets
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Workspace cache (per-project)
+.mentor/

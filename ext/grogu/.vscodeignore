@@ -1,0 +1,6 @@
+src/**
+.vscode/**
+node_modules/**
+*.map
+tsconfig.json
+.eslintrc.json

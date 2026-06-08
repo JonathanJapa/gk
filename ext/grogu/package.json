@@ -1,0 +1,83 @@
+{
+  "name": "grogu",
+  "displayName": "Grogu",
+  "description": "Your code mentor powered by AI",
+  "version": "0.1.0",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other"],
+  "activationEvents": ["onCommand:grogu.analyze"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "grogu.analyze",
+        "title": "Grogu: Analyze Code"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "grogu.analyze",
+        "key": "ctrl+shift+g",
+        "mac": "cmd+shift+g"
+      }
+    ],
+    "configuration": {
+      "title": "Grogu",
+      "properties": {
+        "grogu.apiUrl": {
+          "type": "string",
+          "default": "http://localhost:8080/sync",
+          "description": "Mentor API endpoint URL"
+        },
+        "grogu.ignoredPatterns": {
+          "type": "array",
+          "default": [
+            "node_modules/**",
+            ".git/**",
+            "*.lock",
+            ".env*",
+            "dist/**",
+            "build/**",
+            ".mentor/**"
+          ],
+          "description": "Glob patterns for files to exclude from analysis"
+        }
+      }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "grogu",
+          "title": "Grogu",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "grogu": [
+        {
+          "id": "grogu.sidebar",
+          "name": "Mentor"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@types/uuid": "^9.0.0",
+    "@types/marked": "^6.0.0",
+    "typescript": "^5.3.0"
+  },
+  "dependencies": {
+    "uuid": "^9.0.0",
+    "marked": "^11.0.0"
+  }
+}

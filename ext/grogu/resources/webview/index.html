@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Content-Security-Policy"
+    content="default-src 'none';
+             style-src {{stylesUri}} 'unsafe-inline' https://cdnjs.cloudflare.com;
+             script-src https://cdnjs.cloudflare.com;
+             img-src vscode-resource: https:;
+             font-src https://cdnjs.cloudflare.com;" />
+  <link rel="stylesheet" href="{{stylesUri}}" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" id="hljs-dark" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css" id="hljs-light" disabled />
+  <title>Grogu</title>
+</head>
+<body>
+  <div class="toolbar">
+    <span class="logo">🐣 Grogu</span>
+  </div>
+  <div id="content" class="content">
+    {{content}}
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script>
+    hljs.highlightAll();
+
+    // Follow VS Code color scheme
+    const isDark = document.body.classList.contains('vscode-dark') ||
+                   document.body.classList.contains('vscode-high-contrast');
+    if (!isDark) {
+      document.getElementById('hljs-dark').disabled = true;
+      document.getElementById('hljs-light').disabled = false;
+    }
+
+    // Add copy buttons to all code blocks
+    document.querySelectorAll('pre').forEach(function(pre) {
+      var btn = document.createElement('button');
+      btn.className = 'copy-btn';
+      btn.textContent = 'Copy';
+      btn.addEventListener('click', function() {
+        var code = pre.querySelector('code');
+        if (code) {
+          navigator.clipboard.writeText(code.innerText).then(function() {
+            btn.textContent = 'Copied!';
+            setTimeout(function() { btn.textContent = 'Copy'; }, 2000);
+          });
+        }
+      });
+      pre.style.position = 'relative';
+      pre.appendChild(btn);
+    });
+  </script>
+</body>
+</html>
