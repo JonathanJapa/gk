@@ -1,41 +1,26 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from "fs";
-import { join } from "path";
+import {
+  readGroguContext,
+  readStoredContext,
+  writeStoredContext,
+  parseCodeContext,
+} from "@/lib/groguContext";
 
-const CONTEXT_PATH = join(process.cwd(), "data", "grogu-context.json");
-
-interface GroguContext {
-  projectId: string;
-  codeContext: string;
-  fileCount: number;
-  updatedAt: string;
-}
-
-function readContext(): GroguContext | null {
-  if (!existsSync(CONTEXT_PATH)) return null;
-  try {
-    return JSON.parse(readFileSync(CONTEXT_PATH, "utf-8")) as GroguContext;
-  } catch {
-    return null;
-  }
-}
-
-function writeContext(ctx: GroguContext): void {
-  const dir = join(process.cwd(), "data");
-  if (!existsSync(dir)) mkdirSync(dir, { recursive: true });
-  writeFileSync(CONTEXT_PATH, JSON.stringify(ctx, null, 2), "utf-8");
-}
-
-// GET — front retrieves latest Grogu context
+// GET — front retrieves Grogu context metadata (badge) + codeContext for legacy callers
 export async function GET(): Promise<NextResponse> {
-  const ctx = readContext();
-  if (!ctx) {
-    return NextResponse.json({ context: null });
-  }
-  return NextResponse.json({ context: ctx });
+  const ctx = readGroguContext();
+  if (!ctx) return NextResponse.json({ context: null });
+  return NextResponse.json({
+    context: {
+      projectId: ctx.projectId,
+      fileCount: ctx.fileCount,
+      updatedAt: ctx.updatedAt,
+      codeContext: ctx.codeContext,
+    },
+  });
 }
 
-// POST — Grogu pushes workspace context after analysis
+// POST — Grogu full sync: replaces all stored files
 export async function POST(req: NextRequest): Promise<NextResponse> {
   let body: { projectId: string; codeContext: string; fileCount: number };
   try {
@@ -51,18 +36,22 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  writeContext({
+  const files = parseCodeContext(body.codeContext);
+  writeStoredContext({
     projectId: body.projectId,
-    codeContext: body.codeContext,
-    fileCount: body.fileCount ?? 0,
+    files,
+    fileCount: body.fileCount ?? Object.keys(files).length,
     updatedAt: new Date().toISOString(),
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, fileCount: Object.keys(files).length });
 }
 
 // DELETE — clear stored context
 export async function DELETE(): Promise<NextResponse> {
-  writeContext({ projectId: "", codeContext: "", fileCount: 0, updatedAt: "" });
+  const existing = readStoredContext();
+  if (existing) {
+    writeStoredContext({ projectId: "", files: {}, fileCount: 0, updatedAt: "" });
+  }
   return NextResponse.json({ ok: true });
 }
