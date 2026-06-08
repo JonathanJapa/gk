@@ -103,7 +103,9 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
 
   const model = getModel(phase);
   const groguCtx = readGroguContext();
-  const fullMessages = buildMessages(messages, codeContext, groguCtx?.codeContext);
+  // Inject workspace only on the first turn — the model retains it via conversation history
+  const isFirstTurn = messages.length === 1;
+  const fullMessages = buildMessages(messages, codeContext, isFirstTurn ? groguCtx?.codeContext : undefined);
 
   const inputSize = JSON.stringify(fullMessages).length;
   const codeContextSize = codeContext?.length ?? 0;
