@@ -43,6 +43,16 @@
             ".mentor/**"
           ],
           "description": "Glob patterns for files to exclude from analysis"
+        },
+        "grogu.backUrl": {
+          "type": "string",
+          "default": "http://localhost:3001",
+          "description": "Mestre Yoda backend URL. Used to push workspace context so the web app can load it via the 🐣 grogu button."
+        },
+        "grogu.pushContext": {
+          "type": "boolean",
+          "default": true,
+          "description": "After each analysis, push workspace code context to the Mestre Yoda backend so the web UI can load it."
         }
       }
     },

@@ -1,0 +1,44 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    @apply h-full bg-stone-950 text-stone-200 antialiased;
+  }
+}
+
+@layer utilities {
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50%       { opacity: 0; }
+  }
+  .animate-blink {
+    animation: blink 1s step-end infinite;
+  }
+}
+
+@layer components {
+  .md-prose p          { @apply mb-3 last:mb-0 leading-relaxed; }
+  .md-prose ul         { @apply list-disc pl-5 mb-3 space-y-1; }
+  .md-prose ol         { @apply list-decimal pl-5 mb-3 space-y-1; }
+  .md-prose h1         { @apply text-lg font-semibold mb-2 mt-3 text-stone-100; }
+  .md-prose h2         { @apply text-base font-semibold mb-2 mt-3 text-stone-100; }
+  .md-prose h3         { @apply text-sm font-semibold mb-1 mt-2 text-stone-100; }
+  .md-prose strong     { @apply font-semibold text-stone-100; }
+  .md-prose em         { @apply italic; }
+  .md-prose a          { @apply text-emerald-400 underline underline-offset-2; }
+  .md-prose blockquote { @apply border-l-2 border-stone-600 pl-3 text-stone-400 italic my-3; }
+  .md-prose hr         { @apply border-stone-700 my-4; }
+
+  .md-prose code {
+    @apply font-mono text-sm bg-stone-900 text-emerald-300 px-1.5 py-0.5 rounded;
+  }
+
+  .md-prose pre {
+    @apply bg-stone-900 border border-stone-800 rounded-md p-4 overflow-x-auto my-3;
+  }
+  .md-prose pre code {
+    @apply bg-transparent text-stone-300 px-0 py-0;
+  }
+}

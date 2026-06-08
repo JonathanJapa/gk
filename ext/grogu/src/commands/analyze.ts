@@ -3,6 +3,35 @@ import { CacheManager } from '../services/cacheManager';
 import { collectFiles } from '../services/fileCollector';
 import { syncWithMentor } from '../services/apiClient';
 import { ResponsePanel } from '../views/responsePanel';
+import type { FileEntry } from '../services/cacheManager';
+
+const MAX_CONTEXT_CHARS = 60_000;
+
+function buildCodeContext(files: FileEntry[]): string {
+  let ctx = '';
+  for (const f of files) {
+    ctx += `=== File: ${f.path} ===\n${f.content}\n\n`;
+  }
+  return ctx.length > MAX_CONTEXT_CHARS ? ctx.slice(0, MAX_CONTEXT_CHARS) + '\n\n[…truncated]' : ctx;
+}
+
+async function pushContextToBack(
+  backUrl: string,
+  projectId: string,
+  files: FileEntry[]
+): Promise<void> {
+  const codeContext = buildCodeContext(files);
+  try {
+    await fetch(`${backUrl}/api/context`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectId, codeContext, fileCount: files.length }),
+      signal: AbortSignal.timeout(5_000),
+    });
+  } catch {
+    // Non-critical — web app context push failed silently
+  }
+}
 
 export async function analyzeCommand(context: vscode.ExtensionContext): Promise<void> {
   const workspaceFolders = vscode.workspace.workspaceFolders;
@@ -24,6 +53,8 @@ export async function analyzeCommand(context: vscode.ExtensionContext): Promise<
 
   const config = vscode.workspace.getConfiguration('grogu');
   const apiUrl = config.get<string>('apiUrl', 'http://localhost:8080/sync');
+  const backUrl = config.get<string>('backUrl', 'http://localhost:3001');
+  const pushContext = config.get<boolean>('pushContext', true);
   const ignoredPatterns = config.get<string[]>('ignoredPatterns', [
     'node_modules/**', '.git/**', '*.lock', '.env*', 'dist/**', 'build/**', '.mentor/**',
   ]);
@@ -68,6 +99,12 @@ export async function analyzeCommand(context: vscode.ExtensionContext): Promise<
         );
 
         cache.updateCache(allFiles);
+
+        // Push workspace context to Mestre Yoda web app (fire-and-forget)
+        if (pushContext) {
+          void pushContextToBack(backUrl, projectId, allFiles);
+        }
+
         ResponsePanel.show(context.extensionUri, response.answer);
       } catch (err) {
         const message = err instanceof Error ? err.message : String(err);
