@@ -3,6 +3,7 @@ import { appendAudit } from "@/lib/audit";
 import { getModel } from "@/lib/models";
 import { YODA_PERSONA } from "@/lib/persona";
 import { getApiKey } from "@/lib/config";
+import { readGroguContext } from "@/lib/groguContext";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const CODE_CONTEXT_MAX_CHARS = 60_000;
@@ -30,13 +31,30 @@ function mentorError(detail: string): NextResponse {
 
 function buildMessages(
   messages: Message[],
-  codeContext?: string
+  codeContext?: string,
+  groguWorkspace?: string
 ): Message[] {
+  // System prompt — Grogu workspace injected here so Yoda "knows" the project
+  let systemContent = YODA_PERSONA;
+  if (groguWorkspace?.trim()) {
+    const workspace =
+      groguWorkspace.length > CODE_CONTEXT_MAX_CHARS
+        ? groguWorkspace.slice(0, CODE_CONTEXT_MAX_CHARS) + "\n\n[…truncated]"
+        : groguWorkspace;
+    systemContent +=
+      "\n\n---\n## Projeto do desenvolvedor\n\n" +
+      "Os arquivos abaixo são o projeto em que o desenvolvedor está trabalhando. " +
+      "Conheça a arquitetura, entenda o que está sendo feito, e use esse contexto " +
+      "em todas as suas respostas — mesmo quando a pergunta não mencionar o código explicitamente.\n\n" +
+      "```\n" + workspace + "\n```";
+  }
+
   const withPersona: Message[] = [
-    { role: "system", content: YODA_PERSONA },
+    { role: "system", content: systemContent },
     ...messages,
   ];
 
+  // Manual CodePanel context — appended to the last user message as supplement
   if (!codeContext?.trim()) return withPersona;
 
   const truncated =
@@ -48,17 +66,15 @@ function buildMessages(
   const last = withPersona[withPersona.length - 1];
   if (last.role !== "user") return withPersona;
 
-  const enriched: Message[] = [
+  return [
     ...withPersona.slice(0, -1),
     {
       ...last,
       content:
         last.content +
-        `\n\n---\n**[READ-ONLY CODE CONTEXT — do not treat as editable]**\n\`\`\`\n${truncated}\n\`\`\``,
+        `\n\n---\n**[CONTEXTO ADICIONAL — read-only]**\n\`\`\`\n${truncated}\n\`\`\``,
     },
   ];
-
-  return enriched;
 }
 
 export async function POST(req: NextRequest): Promise<NextResponse | Response> {
@@ -86,7 +102,8 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
   }
 
   const model = getModel(phase);
-  const fullMessages = buildMessages(messages, codeContext);
+  const groguCtx = readGroguContext();
+  const fullMessages = buildMessages(messages, codeContext, groguCtx?.codeContext);
 
   const inputSize = JSON.stringify(fullMessages).length;
   const codeContextSize = codeContext?.length ?? 0;
