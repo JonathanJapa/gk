@@ -5,9 +5,19 @@ import { useState, useRef, type KeyboardEvent } from 'react'
 interface ChatInputProps {
   onSend: (content: string) => void
   disabled: boolean
+  phase?: string
 }
 
-export default function ChatInput({ onSend, disabled }: ChatInputProps) {
+const PLACEHOLDERS: Record<string, string> = {
+  briefing: 'Descreva o problema para o ARCHON-01…',
+  techbriefing: 'Responda o Empire Forge…',
+  design: 'Descreva a arquitetura…',
+  build: 'Acompanhe o build…',
+  ship: 'Documente a entrega…',
+  default: 'Inicie o ciclo imperial…',
+}
+
+export default function ChatInput({ onSend, disabled, phase = 'default' }: ChatInputProps) {
   const [value, setValue] = useState('')
   const ref = useRef<HTMLTextAreaElement>(null)
 
@@ -49,7 +59,7 @@ export default function ChatInput({ onSend, disabled }: ChatInputProps) {
           onChange={handleChange}
           onKeyDown={handleKeyDown}
           disabled={disabled}
-          placeholder="Pergunte ao Mestre Yoda…"
+          placeholder={PLACEHOLDERS[phase] ?? PLACEHOLDERS.default}
           rows={1}
           className={[
             'flex-1 resize-none rounded-lg px-4 py-2.5 text-sm',

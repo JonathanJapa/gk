@@ -8,9 +8,19 @@ import type { Message } from '@/hooks/useChat'
 interface ChatWindowProps {
   messages: Message[]
   isStreaming: boolean
+  phase?: string
 }
 
-export default function ChatWindow({ messages, isStreaming }: ChatWindowProps) {
+const EMPTY_LABELS: Record<string, { title: string; subtitle: string }> = {
+  briefing: { title: 'ARCHON-01 · Ω', subtitle: 'Briefing de produto. Descreva o problema que quer resolver.' },
+  techbriefing: { title: 'EMPIRE FORGE', subtitle: 'Cole o ProductBrief do ARCHON e inicie o briefing técnico.' },
+  design: { title: 'DESIGN', subtitle: 'Arquitetura e especificação técnica.' },
+  build: { title: 'BUILD', subtitle: 'Implementação guiada.' },
+  ship: { title: 'SHIP', subtitle: 'Entrega e lições aprendidas.' },
+  default: { title: 'ARCHON-01 · Ω', subtitle: 'Sistema online. Contexto aguardando. Inicie o ciclo.' },
+}
+
+export default function ChatWindow({ messages, isStreaming, phase = 'default' }: ChatWindowProps) {
   const bottomRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -18,13 +28,14 @@ export default function ChatWindow({ messages, isStreaming }: ChatWindowProps) {
   }, [messages])
 
   if (messages.length === 0) {
+    const label = EMPTY_LABELS[phase] ?? EMPTY_LABELS.default
     return (
       <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
         <p className="text-stone-500 text-sm font-mono uppercase tracking-widest mb-3">
-          Mestre Yoda
+          {label.title}
         </p>
         <p className="text-stone-400 text-base max-w-sm leading-relaxed">
-          Começar, nós devemos. Perguntar, pode você.
+          {label.subtitle}
         </p>
       </div>
     )
@@ -41,7 +52,7 @@ export default function ChatWindow({ messages, isStreaming }: ChatWindowProps) {
             <div key={msg.id} className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
               {!isUser && (
                 <span className="mr-2 mt-0.5 text-[10px] font-mono text-stone-500 uppercase tracking-widest select-none w-10 flex-shrink-0 pt-1">
-                  yoda
+                  Ω
                 </span>
               )}
 

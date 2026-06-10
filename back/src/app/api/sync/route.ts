@@ -90,8 +90,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://mestre-yoda.app",
-        "X-Title": "Grogu/Mestre Yoda",
+        "HTTP-Referer": "https://archon-01.app",
+        "X-Title": "Grogu/ARCHON-01",
       },
       body: JSON.stringify({
         model,

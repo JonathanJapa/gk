@@ -29,8 +29,12 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# audit trail (never commit — may contain sensitive metadata)
+# runtime data — never commit
 data/audit.jsonl
+data/users.json
+data/sessions.json
+data/conversations/
+data/contexts/
 
 # typescript
 *.tsbuildinfo

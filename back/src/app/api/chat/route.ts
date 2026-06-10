@@ -2,8 +2,15 @@ import { type NextRequest, NextResponse } from "next/server";
 import { appendAudit } from "@/lib/audit";
 import { getModel } from "@/lib/models";
 import { YODA_PERSONA } from "@/lib/persona";
+import { EMPIRE_FORGE_PERSONA } from "@/lib/empireForgePersona";
 import { getApiKey } from "@/lib/config";
-import { readGroguContext } from "@/lib/groguContext";
+import {
+  readStoredContext,
+  writeStoredContext,
+  buildCodeContext,
+} from "@/lib/groguContext";
+import { generateProductReport } from "@/lib/productNarrator";
+import { loadMatchingKBs } from "@/lib/kbLoader";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 const CODE_CONTEXT_MAX_CHARS = 60_000;
@@ -17,6 +24,9 @@ interface ChatRequestBody {
   messages: Message[];
   codeContext?: string;
   phase?: string;
+  analyze?: boolean;
+  projectId?: string;
+  productBrief?: string;
 }
 
 function mentorError(detail: string): NextResponse {
@@ -31,22 +41,33 @@ function mentorError(detail: string): NextResponse {
 
 function buildMessages(
   messages: Message[],
+  phase?: string,
   codeContext?: string,
-  groguWorkspace?: string
+  productReport?: string,
+  productBrief?: string
 ): Message[] {
-  // System prompt — Grogu workspace injected here so Yoda "knows" the project
-  let systemContent = YODA_PERSONA;
-  if (groguWorkspace?.trim()) {
-    const workspace =
-      groguWorkspace.length > CODE_CONTEXT_MAX_CHARS
-        ? groguWorkspace.slice(0, CODE_CONTEXT_MAX_CHARS) + "\n\n[…truncated]"
-        : groguWorkspace;
+  const persona = phase === "techbriefing" ? EMPIRE_FORGE_PERSONA : YODA_PERSONA;
+  let systemContent = persona;
+
+  if (phase === "techbriefing" && productBrief?.trim()) {
+    systemContent += "\n\n---\n## ProductBrief recebido do ARCHON-01\n\n" + productBrief;
+
+    // KB injection: search ProductBrief + conversation for matching triggers
+    const searchText = [productBrief, ...messages.map((m) => m.content)].join(" ");
+    const kbContent = loadMatchingKBs(searchText);
+    if (kbContent) {
+      systemContent += "\n\n---\n## Conhecimento de referência (KB)\n\n" + kbContent;
+    }
+  }
+
+  if (productReport?.trim()) {
     systemContent +=
-      "\n\n---\n## Projeto do desenvolvedor\n\n" +
-      "Os arquivos abaixo são o projeto em que o desenvolvedor está trabalhando. " +
-      "Conheça a arquitetura, entenda o que está sendo feito, e use esse contexto " +
-      "em todas as suas respostas — mesmo quando a pergunta não mencionar o código explicitamente.\n\n" +
-      "```\n" + workspace + "\n```";
+      "\n\n---\n## Contexto de produto do projeto\n\n" +
+      "O relatório abaixo descreve o que o projeto já faz, em linguagem de produto — " +
+      "sem detalhes de implementação. Use esse contexto para entender o estado atual " +
+      "do negócio e calibrar suas perguntas, sem deixar o 'como' contaminar " +
+      "a investigação.\n\n" +
+      productReport;
   }
 
   const withPersona: Message[] = [
@@ -54,7 +75,6 @@ function buildMessages(
     ...messages,
   ];
 
-  // Manual CodePanel context — appended to the last user message as supplement
   if (!codeContext?.trim()) return withPersona;
 
   const truncated =
@@ -92,7 +112,7 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
     return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 });
   }
 
-  const { messages, codeContext, phase } = body;
+  const { messages, codeContext, phase, analyze, projectId, productBrief } = body;
 
   if (!Array.isArray(messages) || messages.length === 0) {
     return NextResponse.json(
@@ -102,15 +122,31 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
   }
 
   const model = getModel(phase);
-  const groguCtx = readGroguContext();
-  // Inject workspace only on the first turn — the model retains it via conversation history
-  const isFirstTurn = messages.length === 1;
-  const fullMessages = buildMessages(messages, codeContext, isFirstTurn ? groguCtx?.codeContext : undefined);
+
+  let productReport: string | undefined;
+  if (analyze && projectId) {
+    const stored = readStoredContext(projectId);
+    if (stored) {
+      if (stored.productReportStale || !stored.productReport) {
+        const codeCtx = buildCodeContext(stored.files);
+        const generated = await generateProductReport(codeCtx, apiKey, model);
+        if (generated) {
+          writeStoredContext({ ...stored, productReport: generated, productReportStale: false });
+          productReport = generated;
+        } else {
+          productReport = stored.productReport;
+        }
+      } else {
+        productReport = stored.productReport;
+      }
+    }
+  }
+
+  const fullMessages = buildMessages(messages, phase, codeContext, productReport, productBrief);
 
   const inputSize = JSON.stringify(fullMessages).length;
   const codeContextSize = codeContext?.length ?? 0;
 
-  // Fire-and-forget — audit must not block the streaming response
   void appendAudit({ phase, model, inputSize, codeContextSize });
 
   let upstream: globalThis.Response;
@@ -120,8 +156,8 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
-        "HTTP-Referer": "https://mestre-yoda.app",
-        "X-Title": "Mestre Yoda",
+        "HTTP-Referer": "https://archon-01.app",
+        "X-Title": "ARCHON-01",
       },
       body: JSON.stringify({
         model,
@@ -129,9 +165,16 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
         stream: true,
         max_tokens: 2048,
       }),
+      // Propagate client abort to upstream — prevents leaked connections on navigation
+      signal: req.signal,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown network error";
+    // AbortError is expected when the client disconnects — not an app error
+    if (err instanceof Error && err.name === "AbortError") {
+      return new Response(null, { status: 499 });
+    }
+    console.error("[chat] OpenRouter network error:", msg);
     return NextResponse.json(
       {
         error: "Reach OpenRouter, I could not.",
@@ -144,19 +187,25 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
 
   if (!upstream.ok) {
     let detail = "Check your OpenRouter account and model availability.";
+    let rawError = "";
     try {
       const errJson = (await upstream.json()) as { error?: { message?: string } };
       if (errJson?.error?.message) {
-        // Sanitize: don't leak raw upstream errors to clients
-        detail = errJson.error.message.slice(0, 200);
+        rawError = errJson.error.message;
+        detail = rawError.slice(0, 200);
       }
     } catch {
       /* upstream body unreadable — use default detail */
     }
+    console.error(
+      `[chat] OpenRouter error ${upstream.status} for model "${model}":`,
+      rawError || "(no message)"
+    );
     return NextResponse.json(
       {
         error: "Returned an error, the OpenRouter has.",
         hint: detail,
+        model,
       },
       { status: 502 }
     );
@@ -176,6 +225,14 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
       const decoder = new TextDecoder();
       const encoder = new TextEncoder();
       let buffer = "";
+      let closed = false;
+
+      const safeClose = () => {
+        if (!closed) {
+          closed = true;
+          controller.close();
+        }
+      };
 
       try {
         while (true) {
@@ -184,19 +241,16 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
 
           buffer += decoder.decode(value, { stream: true });
           const lines = buffer.split("\n");
-          // Keep the last (potentially incomplete) line in buffer
           buffer = lines.pop() ?? "";
 
           for (const line of lines) {
-            // Skip SSE comments and empty lines
             if (line.startsWith(":") || line.trim() === "") continue;
-
             if (!line.startsWith("data: ")) continue;
 
             const data = line.slice("data: ".length).trim();
 
             if (data === "[DONE]") {
-              controller.close();
+              safeClose();
               return;
             }
 
@@ -214,7 +268,7 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
           }
         }
 
-        // Flush any remaining buffer content
+        // Flush remaining buffer
         if (buffer.startsWith("data: ")) {
           const data = buffer.slice("data: ".length).trim();
           if (data && data !== "[DONE]") {
@@ -230,15 +284,26 @@ export async function POST(req: NextRequest): Promise<NextResponse | Response> {
           }
         }
 
-        controller.close();
-      } catch {
-        const closing =
-          "\n\n[A disturbance in the Force, there was. The stream has ended unexpectedly.]";
-        controller.enqueue(encoder.encode(closing));
-        controller.close();
+        safeClose();
+      } catch (err) {
+        if (err instanceof Error && err.name !== "AbortError") {
+          const closing =
+            "\n\n[A disturbance in the Force, there was. The stream has ended unexpectedly.]";
+          if (!closed) controller.enqueue(encoder.encode(closing));
+        }
+        safeClose();
       } finally {
-        reader.releaseLock();
+        // Always release the lock to free the upstream TCP connection
+        try {
+          reader.releaseLock();
+        } catch {
+          /* already released */
+        }
       }
+    },
+
+    cancel() {
+      // Stream was cancelled by the client — upstream will be aborted via req.signal
     },
   });
 

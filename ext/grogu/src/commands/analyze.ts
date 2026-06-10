@@ -1,4 +1,5 @@
 import * as vscode from 'vscode';
+import * as path from 'path';
 import { CacheManager } from '../services/cacheManager';
 import { collectFiles } from '../services/fileCollector';
 import { syncWithMentor } from '../services/apiClient';
@@ -18,6 +19,8 @@ function buildCodeContext(files: FileEntry[]): string {
 async function pushContextToBack(
   backUrl: string,
   projectId: string,
+  workspaceName: string,
+  workspacePath: string,
   files: FileEntry[]
 ): Promise<void> {
   const codeContext = buildCodeContext(files);
@@ -25,7 +28,13 @@ async function pushContextToBack(
     await fetch(`${backUrl}/api/context`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ projectId, codeContext, fileCount: files.length }),
+      body: JSON.stringify({
+        projectId,
+        workspaceName,
+        workspacePath,
+        codeContext,
+        fileCount: files.length,
+      }),
       signal: AbortSignal.timeout(5_000),
     });
   } catch {
@@ -83,6 +92,8 @@ export async function analyzeCommand(context: vscode.ExtensionContext): Promise<
       }
 
       const projectId = cache.getOrCreateProjectId();
+      const workspaceName = path.basename(workspace.uri.fsPath);
+      const workspacePath = workspace.uri.fsPath;
 
       progress.report({ message: 'Asking Mentor API...' });
 
@@ -102,7 +113,7 @@ export async function analyzeCommand(context: vscode.ExtensionContext): Promise<
 
         // Push workspace context to Mestre Yoda web app (fire-and-forget)
         if (pushContext) {
-          void pushContextToBack(backUrl, projectId, allFiles);
+          void pushContextToBack(backUrl, projectId, workspaceName, workspacePath, allFiles);
         }
 
         ResponsePanel.show(context.extensionUri, response.answer);

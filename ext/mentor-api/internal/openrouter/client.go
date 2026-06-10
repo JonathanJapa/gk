@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -66,7 +67,8 @@ func (c *Client) askURL(ctx context.Context, prompt, url string) (string, error)
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("openrouter returned status %d", resp.StatusCode)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 512))
+		return "", fmt.Errorf("openrouter returned status %d: %s", resp.StatusCode, bytes.TrimSpace(body))
 	}
 
 	var result domain.OpenRouterResponse
