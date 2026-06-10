@@ -1,13 +1,16 @@
 import * as vscode from 'vscode';
 import { analyzeCommand } from './commands/analyze';
+import { startContextSync, syncNow } from './services/contextSync';
 
 export function activate(context: vscode.ExtensionContext): void {
-  const disposable = vscode.commands.registerCommand('grogu.analyze', () =>
-    analyzeCommand(context)
+  context.subscriptions.push(
+    vscode.commands.registerCommand('grogu.analyze', () => analyzeCommand(context)),
+    vscode.commands.registerCommand('grogu.sync', () => syncNow(context)),
   );
-  context.subscriptions.push(disposable);
+
+  startContextSync(context);
 }
 
 export function deactivate(): void {
-  // nothing to clean up — webview panel disposes itself
+  // nothing to clean up — webview panel and watcher dispose themselves
 }

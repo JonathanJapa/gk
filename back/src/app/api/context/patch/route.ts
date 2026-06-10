@@ -23,9 +23,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const existing = readStoredContext();
-  // Start from existing files only if same project — otherwise reset
-  const base = existing?.projectId === body.projectId ? { ...existing.files } : {};
+  const existing = readStoredContext(body.projectId);
+  const base = existing ? { ...existing.files } : {};
 
   for (const { path, content } of body.files) {
     base[path] = content;
@@ -36,9 +35,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   writeStoredContext({
     projectId: body.projectId,
+    workspaceName: existing?.workspaceName ?? 'Projeto',
+    workspacePath: existing?.workspacePath ?? '',
     files: base,
     fileCount: Object.keys(base).length,
     updatedAt: new Date().toISOString(),
+    productReport: existing?.productReport,
+    productReportStale: true,
   });
 
   return NextResponse.json({

@@ -1,11 +1,12 @@
 'use client'
 
 const PHASES = [
-  { value: 'default',  label: 'Mentoria'  },
-  { value: 'briefing', label: 'Briefing'  },
-  { value: 'design',   label: 'Design'    },
-  { value: 'build',    label: 'Build'     },
-  { value: 'ship',     label: 'Ship'      },
+  { value: 'default',      label: 'Mentoria'      },
+  { value: 'briefing',     label: 'ARCHON-01'     },
+  { value: 'techbriefing', label: 'Empire Forge'  },
+  { value: 'design',       label: 'Design'        },
+  { value: 'build',        label: 'Build'         },
+  { value: 'ship',         label: 'Ship'          },
 ] as const
 
 type Phase = (typeof PHASES)[number]['value']

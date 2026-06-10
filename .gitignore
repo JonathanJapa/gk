@@ -17,3 +17,7 @@ Thumbs.db
 
 # Workspace cache (per-project)
 .mentor/
+
+# Claude Code internal state
+.claude/
+front/

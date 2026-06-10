@@ -3,17 +3,22 @@
   "displayName": "Grogu",
   "description": "Your code mentor powered by AI",
   "version": "0.1.0",
+  "publisher": "local",
   "engines": {
     "vscode": "^1.85.0"
   },
   "categories": ["Other"],
-  "activationEvents": ["onCommand:grogu.analyze"],
+  "activationEvents": ["onStartupFinished"],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
       {
         "command": "grogu.analyze",
         "title": "Grogu: Analyze Code"
+      },
+      {
+        "command": "grogu.sync",
+        "title": "Grogu: Sync Context Now"
       }
     ],
     "keybindings": [
@@ -21,6 +26,11 @@
         "command": "grogu.analyze",
         "key": "ctrl+shift+g",
         "mac": "cmd+shift+g"
+      },
+      {
+        "command": "grogu.sync",
+        "key": "ctrl+shift+s",
+        "mac": "cmd+shift+s"
       }
     ],
     "configuration": {
@@ -37,12 +47,24 @@
             "node_modules/**",
             ".git/**",
             "*.lock",
+            "package-lock.json",
             ".env*",
             "dist/**",
             "build/**",
-            ".mentor/**"
+            "out/**",
+            ".next/**",
+            ".nuxt/**",
+            ".output/**",
+            "coverage/**",
+            "data/**",
+            ".mentor/**",
+            ".cache/**",
+            "**/*.min.js",
+            "**/*.min.css",
+            "**/*.chunk.js",
+            "**/*.bundle.js"
           ],
-          "description": "Glob patterns for files to exclude from analysis"
+          "description": "Glob patterns for files to exclude from context sync"
         },
         "grogu.backUrl": {
           "type": "string",

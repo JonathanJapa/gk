@@ -12,8 +12,33 @@ const BINARY_EXTENSIONS = new Set([
   '.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx',
   '.mp3', '.mp4', '.wav', '.avi', '.mov', '.mkv',
   '.ttf', '.otf', '.woff', '.woff2', '.eot',
-  '.class', '.pyc', '.pyo',
+  '.class', '.pyc', '.pyo', '.map', '.wasm',
 ]);
+
+export const DEFAULT_IGNORED_PATTERNS = [
+  '**/node_modules/**',
+  '**/.git/**',
+  '**/*.lock',
+  '**/package-lock.json',
+  '**/.env*',
+  // build outputs
+  '**/dist/**',
+  '**/build/**',
+  '**/out/**',
+  '**/.next/**',
+  '**/.nuxt/**',
+  '**/.output/**',
+  '**/coverage/**',
+  // data / cache / generated
+  '**/data/**',
+  '**/.mentor/**',
+  '**/.cache/**',
+  '**/*.min.js',
+  '**/*.min.css',
+  '**/*.chunk.js',
+  '**/*.bundle.js',
+  '**/*.map',
+];
 
 export async function collectFiles(
   folder: vscode.WorkspaceFolder,
@@ -23,13 +48,11 @@ export async function collectFiles(
   const uris = await vscode.workspace.findFiles('**/*', excludeGlob);
 
   const results: FileEntry[] = [];
-  const warnings: string[] = [];
+  let skipped = 0;
 
   for (const uri of uris) {
     const ext = uri.fsPath.substring(uri.fsPath.lastIndexOf('.')).toLowerCase();
-    if (BINARY_EXTENSIONS.has(ext)) {
-      continue;
-    }
+    if (BINARY_EXTENSIONS.has(ext)) continue;
 
     let stat: fs.Stats;
     try {
@@ -39,8 +62,7 @@ export async function collectFiles(
     }
 
     if (stat.size > MAX_FILE_SIZE) {
-      const rel = vscode.workspace.asRelativePath(uri);
-      warnings.push(rel);
+      skipped++;
       continue;
     }
 
@@ -53,12 +75,6 @@ export async function collectFiles(
 
     const relativePath = vscode.workspace.asRelativePath(uri);
     results.push({ path: relativePath, content, hash: md5(content) });
-  }
-
-  if (warnings.length > 0) {
-    vscode.window.showWarningMessage(
-      `Grogu: Skipped ${warnings.length} file(s) larger than 100KB: ${warnings.slice(0, 3).join(', ')}${warnings.length > 3 ? '...' : ''}`
-    );
   }
 
   return results;

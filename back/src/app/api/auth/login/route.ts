@@ -1,26 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { generateToken } from '@/lib/auth'
+import { findUser, verifyPassword } from '@/lib/db/users'
 
 export async function POST(req: NextRequest) {
-  const adminPassword = process.env.ADMIN_PASSWORD
-  if (!adminPassword) {
-    return NextResponse.json(
-      { error: 'ADMIN_PASSWORD não configurado no servidor.' },
-      { status: 500 }
-    )
-  }
-
-  let body: { password?: string }
+  let body: { username?: string; password?: string }
   try {
-    body = (await req.json()) as { password?: string }
+    body = (await req.json()) as typeof body
   } catch {
     return NextResponse.json({ error: 'JSON inválido.' }, { status: 400 })
   }
 
-  if (!body.password || body.password !== adminPassword) {
-    return NextResponse.json({ error: 'Senha incorreta, hmm.' }, { status: 401 })
+  const { username, password } = body
+  if (!username?.trim() || !password) {
+    return NextResponse.json({ error: 'username e password são obrigatórios.' }, { status: 400 })
   }
 
-  const token = generateToken()
-  return NextResponse.json({ token })
+  const user = findUser(username.trim())
+  if (!user || !verifyPassword(user, password)) {
+    return NextResponse.json({ error: 'Usuário ou senha incorretos.' }, { status: 401 })
+  }
+
+  const token = generateToken(user.id)
+  return NextResponse.json({ token, userId: user.id, username: user.username })
 }
